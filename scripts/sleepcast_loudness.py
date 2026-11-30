@@ -124,6 +124,8 @@ def format_duration(seconds: float) -> str:
 
 def describe_bit_depth(stream: dict[str, object]) -> str:
     codec = str(stream.get("codec_name") or "")
+    if codec in {"mp3", "aac"}:
+        return "not applicable"
     bits = 0
     for key in ("bits_per_raw_sample", "bits_per_sample"):
         try:
@@ -161,7 +163,7 @@ def probe_media(input_path: Path) -> dict[str, object]:
         "-show_entries",
         (
             "stream=codec_name,sample_fmt,sample_rate,channels,channel_layout,"
-            "bits_per_sample,bits_per_raw_sample,duration:format=duration"
+            "bits_per_sample,bits_per_raw_sample,bit_rate,duration:format=duration"
         ),
         "-of",
         "json",
@@ -200,6 +202,7 @@ def probe_media(input_path: Path) -> dict[str, object]:
         "channel_layout": channel_layout,
         "bit_depth": describe_bit_depth(stream),
         "codec": str(stream.get("codec_name") or "unknown"),
+        "bit_rate_bps": int(stream.get("bit_rate") or 0) or None,
         "duration_seconds": round(duration_seconds, 3),
         "duration": format_duration(duration_seconds),
     }
@@ -254,23 +257,26 @@ def gain_suffix(gain_db: float) -> str:
 
 
 def default_output_path(input_path: Path, gain_db: float) -> Path:
-    return input_path.with_name(f"{input_path.stem}-{gain_suffix(gain_db)}.wav")
+    return input_path.with_name(f"{input_path.stem}-{gain_suffix(gain_db)}.mp3")
 
 
 def render_linear_gain(input_path: Path, output_path: Path, gain_db: float) -> None:
     ffmpeg = find_ffmpeg()
+    encoder_args = ["-c:a", "pcm_s16le"]
+    if output_path.suffix.lower() == ".mp3":
+        encoder_args = ["-c:a", "libmp3lame", "-b:a", "192k"]
     cmd = [
         ffmpeg,
         "-hide_banner",
         "-y",
         "-i",
         str(input_path),
+        "-map", "0:a:0",
         "-af",
         f"volume={gain_db}dB",
         "-ar",
         "44100",
-        "-c:a",
-        "pcm_s16le",
+        *encoder_args,
         str(output_path),
     ]
     proc = subprocess.run(
@@ -307,6 +313,8 @@ def print_media_info(media: dict[str, object]) -> None:
     print(f"  channels: {media['channel_layout']} ({media['channels']})")
     print(f"  bit_depth: {media['bit_depth']}")
     print(f"  codec: {media['codec']}")
+    bitrate = media["bit_rate_bps"]
+    print(f"  bit_rate: {bitrate / 1000:g} kbps" if bitrate else "  bit_rate: unavailable")
     print(f"  duration: {media['duration']} ({media['duration_seconds']:.3f} s)")
 
 
@@ -337,6 +345,10 @@ def command_render(args: argparse.Namespace) -> None:
     else:
         gain_db = args.gain_db
     output_path = Path(args.output).resolve() if args.output else default_output_path(input_path, gain_db)
+    if output_path == input_path:
+        raise SystemExit("Choose a different output path to preserve the source.")
+    if output_path.suffix.lower() == ".mp3" and source_media["channels"] > 2:
+        raise SystemExit("MP3 supports mono or stereo. Use a WAV output to preserve these channels.")
     render_linear_gain(input_path, output_path, gain_db)
     output_results = measure_file(output_path, args.voice_end_min, args.tail_start_min)
     output_media = probe_media(output_path)

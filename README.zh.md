@@ -63,7 +63,7 @@ python scripts/sleepcast_loudness.py measure "E:\path\to\sleepcast.wav" --voice-
 python scripts/sleepcast_loudness.py render "E:\path\to\sleepcast.wav" --target-voice-lufs -26.5
 ```
 
-输出文件与源文件位于同一目录，使用 `-plus5p0db.wav` 一类增益后缀；源文件不覆盖。
+默认导出 44.1 kHz、192 kbps 固定码率 MP3，保留原单声道或立体声。输出文件与源文件位于同一目录，使用 `-plus5p0db.mp3` 一类增益后缀；源文件不覆盖。
 
 ## 自定义
 

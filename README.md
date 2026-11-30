@@ -63,7 +63,7 @@ After user confirmation, render to the default voice-main target:
 python scripts/sleepcast_loudness.py render "E:\path\to\sleepcast.wav" --target-voice-lufs -26.5
 ```
 
-The render is written next to the source with a gain suffix such as `-plus5p0db.wav`; the source is preserved.
+The default render uses 44.1 kHz MP3 at 192 kbps CBR and preserves mono or stereo channels. It is written next to the source with a gain suffix such as `-plus5p0db.mp3`; the source is preserved.
 
 ## Customizing
 

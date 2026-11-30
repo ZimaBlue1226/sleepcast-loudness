@@ -46,7 +46,7 @@ python C:\Users\周润泽\.codex\skills\sleepcast-loudness\scripts\sleepcast_lou
 7. Stage 2 starts only after the user confirms. Create the optimized audition render, then measure the output and report the same sections.
 8. For a first sleep-podcast audition, target the voice-main section around `-26.5 LUFS` unless the user gives a different listening target.
 9. Prefer linear gain for stable SleepCast voice sections. Do not use dynamic `loudnorm` or compression by default; it can overreact to the quiet BGM tail and change the intended voice/BGM relationship.
-10. Preserve source files. Write audition files with a suffix like `-plus5p0db.wav`.
+10. Preserve source files. Export 44.1 kHz, 192 kbps CBR MP3 with the source mono or stereo channel count. Use `--output <name>.wav` for an explicitly requested WAV. Name MP3 auditions with a suffix like `-plus5p0db.mp3`.
 
 ## Risk Judgement
 
@@ -91,7 +91,7 @@ python C:\Users\周润泽\.codex\skills\sleepcast-loudness\scripts\sleepcast_lou
 Useful manual FFmpeg pattern:
 
 ```powershell
-ffmpeg -hide_banner -y -i "input.wav" -af "volume=5dB" -ar 44100 -c:a pcm_s16le "input-plus5p0db.wav"
+ffmpeg -hide_banner -y -i "input.wav" -af "volume=5dB" -ar 44100 -c:a libmp3lame -b:a 192k "input-plus5p0db.mp3"
 ```
 
 ## Completion Output
@@ -127,10 +127,12 @@ For Stage 2, end the response with a copyable plain-text parameter list. Do not 
 尾段 BGM：时间范围及 -XX.XX LUFS
 采样率：XXXXX Hz
 声道：
-位深：
+编码：
+码率：
+位深（仅 PCM）：
 时长：MM:SS
 源文件状态：未覆盖
 判断：
 ```
 
-Replace the example target, gain, time range, and measurements with the values actually used. If narration ends outside the normal 30-33min window, report the confirmed range, such as `00:16-39:00`. Use the bundled script's `ffprobe` metadata output for sample rate, channel layout, bit depth, and actual duration. Do not silently omit unavailable fields; mark them unavailable and explain why. Always state when the source file was not overwritten.
+Replace the example target, gain, time range, and measurements with the values actually used. If narration ends outside the normal 30-33min window, report the confirmed range, such as `00:16-39:00`. Use the bundled script's `ffprobe` metadata output for sample rate, channel layout, codec, audio stream bitrate, PCM bit depth when applicable, and actual duration. Do not silently omit unavailable fields; mark them unavailable and explain why. Always state when the source file was not overwritten.
