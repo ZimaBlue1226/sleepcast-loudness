@@ -1,6 +1,6 @@
 ---
 name: sleepcast-loudness
-description: "Two-stage loudness workflow for VelaSleep SleepCast sleep-podcast audio files: first measure and analyze SleepCast sections, then after user confirmation create non-destructive linear-gain loudness-optimized audition renders. Use when Codex needs to inspect SleepCast WAV/MP3/AAC loudness, separate voice-bed sections from BGM-only tails, compare male/female versions, decide whether LUFS/LRA/true peak are acceptable for sleep narration, or optimize confirmed SleepCast files without using dynamic loudnorm compression."
+description: Measure SleepCast narration, voice entry and BGM tail separately. Use for sleep-podcast loudness checks or confirmed linear-gain auditions. Music-only tracks, script writing and release materials are separate tasks.
 ---
 
 # SleepCast Loudness
@@ -21,11 +21,11 @@ Tail: BGM may fade out; fade length varies, often around 20s.
 
 The 33-45min BGM-only tail can make whole-file LUFS much lower than the effective narration loudness. Judge voice loudness from the voice section, not from the full file.
 
-Some exports may violate the expected 30-33min voice ending. For example, a script/TTS assembly mistake can leave narration active until around 39min. If 33-40min loudness stays close to the voice section, do not treat it as BGM-only tail. Ask the user to confirm the actual voice end, then rerun measurement and rendering with `--voice-end-min` and `--tail-start-min`.
+Some exports may violate the expected 30-33min voice ending. For example, a script/TTS assembly mistake can leave narration active until around 39min. If 33-40min loudness stays close to the voice section, do not treat it as BGM-only tail. If still unknown, confirm the actual voice end. Rerun measurement and any approved render with `--voice-end-min` and `--tail-start-min`.
 
 ## Required Two-Stage Workflow
 
-1. Read `project_context.md` first when working inside `E:\VelaSleep`.
+1. Use the requested audio and any confirmed timing. Consult the project index only when source or project context is missing.
 2. Identify SleepCast files. Filenames with `male` or `female` are podcast versions.
 3. Stage 1 is mandatory: measure first and explain the conclusion. Use the bundled script:
 
@@ -41,12 +41,12 @@ python C:\Users\周润泽\.codex\skills\sleepcast-loudness\scripts\sleepcast_lou
    - `end_window_30_00_33_00`: voice ending / transition check.
    - `tail_bgm_33_00_40_00` and `tail_bgm_40_00_44_30`: stable BGM tail check.
    - `fade_check_44_30_45_00`: fade and noise check only.
-5. If `tail_bgm_33_00_40_00` is close to the voice-main loudness, perform a finer check around 30-41min, report that the voice may extend past 33min, and wait for the user to confirm the actual voice end.
-6. After Stage 1, stop and ask for confirmation before writing optimized audio. Include the proposed processing mode, gain, target voice-main LUFS, expected true peak, actual voice-end assumption, and risks such as louder BGM tails or exposed noise.
+5. If the voice end is unknown and `tail_bgm_33_00_40_00` is close to the voice-main loudness, perform a finer check around 30-41min, report that the voice may extend past 33min, and wait for the user to confirm the actual voice end.
+6. For a measurement request, report the result and stop. For optimization, obtain confirmation of the measured plan before writing audio. Reuse confirmation already given for the same file, settings and measurement. Include the proposed processing mode, gain, target voice-main LUFS, expected true peak, actual voice-end assumption, and risks such as louder BGM tails or exposed noise.
 7. Stage 2 starts only after the user confirms. Create the optimized audition render, then measure the output and report the same sections.
 8. For a first sleep-podcast audition, target the voice-main section around `-26.5 LUFS` unless the user gives a different listening target.
 9. Prefer linear gain for stable SleepCast voice sections. Do not use dynamic `loudnorm` or compression by default; it can overreact to the quiet BGM tail and change the intended voice/BGM relationship.
-10. Preserve source files. Export 44.1 kHz, 192 kbps CBR MP3 with the source mono or stereo channel count. Use `--output <name>.wav` for an explicitly requested WAV. Name MP3 auditions with a suffix like `-plus5p0db.mp3`.
+10. Preserve source files. Export 44.1 kHz, 192 kbps CBR MP3 with the source mono or stereo channel count. Use `--output <name>.wav` for an explicitly requested WAV. Keep gain precision up to two decimals (e.g. `-plus5p04db.mp3`). The script adds `-v2`, `-v3`, etc. for an existing default name. Explicit output paths must be unused.
 
 ## Risk Judgement
 
@@ -91,7 +91,7 @@ python C:\Users\周润泽\.codex\skills\sleepcast-loudness\scripts\sleepcast_lou
 Useful manual FFmpeg pattern:
 
 ```powershell
-ffmpeg -hide_banner -y -i "input.wav" -af "volume=5dB" -ar 44100 -c:a libmp3lame -b:a 192k "input-plus5p0db.mp3"
+ffmpeg -hide_banner -n -i "input.wav" -af "volume=5dB" -ar 44100 -c:a libmp3lame -b:a 192k "input-plus5p0db.mp3"
 ```
 
 ## Completion Output

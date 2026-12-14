@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -251,16 +252,30 @@ def measure_file(input_path: Path, voice_end_min: float = 30.0, tail_start_min: 
 
 
 def gain_suffix(gain_db: float) -> str:
+    if not math.isfinite(gain_db):
+        raise ValueError("Gain must be finite. Check the voice-main measurement.")
     sign = "plus" if gain_db >= 0 else "minus"
-    value = f"{abs(gain_db):.1f}".replace(".", "p")
+    value = f"{abs(gain_db):.2f}".removesuffix("0").replace(".", "p")
     return f"{sign}{value}db"
 
 
 def default_output_path(input_path: Path, gain_db: float) -> Path:
-    return input_path.with_name(f"{input_path.stem}-{gain_suffix(gain_db)}.mp3")
+    stem = f"{input_path.stem}-{gain_suffix(gain_db)}"
+    candidate = input_path.with_name(f"{stem}.mp3")
+    version = 1
+    while candidate.exists() or candidate.is_symlink():
+        version += 1
+        candidate = input_path.with_name(f"{stem}-v{version}.mp3")
+    return candidate
 
 
 def render_linear_gain(input_path: Path, output_path: Path, gain_db: float) -> None:
+    if not math.isfinite(gain_db):
+        raise ValueError("Gain must be finite. Check the voice-main measurement.")
+    if input_path.resolve() == output_path.resolve():
+        raise ValueError("Choose a different output path to preserve the source.")
+    if output_path.exists() or output_path.is_symlink():
+        raise FileExistsError(f"Output already exists: {output_path}. Choose a new --output.")
     ffmpeg = find_ffmpeg()
     encoder_args = ["-c:a", "pcm_s16le"]
     if output_path.suffix.lower() == ".mp3":
@@ -268,7 +283,7 @@ def render_linear_gain(input_path: Path, output_path: Path, gain_db: float) -> N
     cmd = [
         ffmpeg,
         "-hide_banner",
-        "-y",
+        "-n",
         "-i",
         str(input_path),
         "-map", "0:a:0",
@@ -338,15 +353,13 @@ def command_measure(args: argparse.Namespace) -> None:
 def command_render(args: argparse.Namespace) -> None:
     input_path = Path(args.input).resolve()
     source_media = probe_media(input_path)
-    source_results = measure_file(input_path, args.voice_end_min, args.tail_start_min)
     if args.gain_db is None:
+        source_results = measure_file(input_path, args.voice_end_min, args.tail_start_min)
         voice_lufs = find_voice_lufs(source_results)
         gain_db = args.target_voice_lufs - voice_lufs
     else:
         gain_db = args.gain_db
-    output_path = Path(args.output).resolve() if args.output else default_output_path(input_path, gain_db)
-    if output_path == input_path:
-        raise SystemExit("Choose a different output path to preserve the source.")
+    output_path = Path(args.output).absolute() if args.output else default_output_path(input_path, gain_db)
     if output_path.suffix.lower() == ".mp3" and source_media["channels"] > 2:
         raise SystemExit("MP3 supports mono or stereo. Use a WAV output to preserve these channels.")
     render_linear_gain(input_path, output_path, gain_db)
@@ -378,7 +391,7 @@ def build_parser() -> argparse.ArgumentParser:
     render.add_argument("--voice-end-min", type=float, default=30.0)
     render.add_argument("--tail-start-min", type=float, default=33.0)
     render.add_argument("--gain-db", type=float)
-    render.add_argument("--output")
+    render.add_argument("--output", help="Unused path for a new audition. Existing files are protected.")
     render.set_defaults(func=command_render)
 
     return parser
